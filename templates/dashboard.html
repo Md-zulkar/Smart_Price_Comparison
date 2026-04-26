@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Smart Price Comparison</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark dashboard-navbar">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-3" href="{{ url_for('dashboard') }}">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Smart Price Comparison Logo" class="brand-logo">
+            <span class="brand-label">Smart Price Comparison</span>
+        </a>
+
+        <div class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+            <a class="nav-link nav-icon-link" href="#notifications-section">
+                <span class="nav-icon-wrap"><i class="bi bi-bell"></i><span class="nav-count">{{ alert_count }}</span></span>
+                <span>Notifications</span>
+            </a>
+            <a class="nav-link nav-icon-link" href="#saved-products-section">
+                <span class="nav-icon-wrap"><i class="bi bi-bookmark-star"></i><span class="nav-count">{{ saved_count }}</span></span>
+                <span>Saved</span>
+            </a>
+            <a class="btn btn-light logout-btn" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a>
+        </div>
+    </div>
+</nav>
+
+<main class="dashboard-shell py-5">
+    <div class="container">
+        <section class="hero-banner mb-4">
+            <div>
+                <p class="eyebrow mb-2">Dashboard</p>
+                <h1 class="hero-title">Welcome, {{ username }} ??</h1>
+                <p class="hero-subtitle">Search products, compare prices, review AI suggestions, and manage alerts from one clean workspace.</p>
+            </div>
+        </section>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="mb-4">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} dashboard-alert">{{ message }}</div>
+                {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="dashboard-card mb-4">
+            <div class="section-header">
+                <div>
+                    <p class="section-kicker"><i class="bi bi-search me-2"></i>Search Product</p>
+                    <h2 class="section-title">Find a product across platforms</h2>
+                </div>
+            </div>
+            <form action="{{ url_for('dashboard') }}" method="GET" class="search-form">
+                <div class="input-group search-input-group">
+                    <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search product, brand, or model">
+                    <button type="submit" class="btn btn-primary px-4">Search</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="row g-4 mb-4">
+            <div class="col-xl-8">
+                <section class="dashboard-card h-100">
+                    <div class="section-header">
+                        <div>
+                            <p class="section-kicker"><i class="bi bi-table me-2"></i>Price Comparison Table</p>
+                            <h2 class="section-title">Matched products and best deals</h2>
+                        </div>
+                        <span class="section-badge">{{ products|length }} results</span>
+                    </div>
+
+                    {% if products %}
+                    <div class="table-responsive comparison-table-wrap">
+                        <table class="table comparison-table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Best Price</th>
+                                    <th>Platform</th>
+                                    <th>Rating</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in products %}
+                                <tr>
+                                    <td>
+                                        <div class="product-cell">
+                                            <img src="{{ p.Product_Images[0] }}" alt="{{ p.Product }}" class="product-thumb">
+                                            <div>
+                                                <div class="product-name">{{ p.Product }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>{{ "Rs. %.2f"|format(p.Best_Price) if p.Best_Price == p.Best_Price else "Not available" }}</td>
+                                    <td>{{ p.Best_Platform|title if p.Best_Platform else "Not available" }}</td>
+                                    <td>
+                                        {% if p.Best_Rating == p.Best_Rating %}
+                                        <span class="rating-pill">{{ "%.1f"|format(p.Best_Rating) }} <i class="bi bi-star-fill"></i></span>
+                                        {% else %}
+                                        <span class="muted-text">No rating</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#analysisModal-{{ loop.index }}">
+                                                <i class="bi bi-graph-up-arrow me-1"></i>View Analysis
+                                            </button>
+                                            <form action="{{ url_for('save_product') }}" method="POST">
+                                                <input type="hidden" name="query" value="{{ query }}">
+                                                <input type="hidden" name="product_name" value="{{ p.Product }}">
+                                                <input type="hidden" name="platform" value="{{ p.Best_Platform }}">
+                                                <input type="hidden" name="price" value="{{ p.Best_Price }}">
+                                                <button type="submit" class="btn btn-outline-success btn-sm" {% if p.Is_Saved %}disabled{% endif %}>
+                                                    <i class="bi bi-bookmark-plus me-1"></i>{{ 'Saved' if p.Is_Saved else 'Save' }}
+                                                </button>
+                                            </form>
+                                            {% if p.Best_Product_Link %}
+                                            <a href="{{ p.Best_Product_Link }}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-sm">
+                                                <i class="bi bi-bag-check me-1"></i>Buy Now
+                                            </a>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+
+                                <div class="modal fade analysis-modal" id="analysisModal-{{ loop.index }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                                        <div class="modal-content analysis-modal-content">
+                                            <div class="modal-header border-0 pb-0">
+                                                <div>
+                                                    <p class="section-kicker mb-1"><i class="bi bi-graph-up-arrow me-2"></i>Price Trend Graph</p>
+                                                    <h3 class="modal-title">{{ p.Product }}</h3>
+                                                </div>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <div class="analysis-grid">
+                                                    <div class="analysis-chart-card">
+                                                        <canvas class="trend-canvas" data-chart='{{ p.Trend_Chart|tojson|safe }}'></canvas>
+                                                    </div>
+                                                    <div class="analysis-side">
+                                                        <div class="analysis-stat-card">
+                                                            <span class="analysis-label">Recommendation</span>
+                                                            <strong>{{ p.Buy_Advice }}</strong>
+                                                        </div>
+                                                        <div class="analysis-stat-card">
+                                                            <span class="analysis-label">Predicted Low</span>
+                                                            <strong>{{ p.Lowest_Prediction_Date }} at {{ "Rs. %.2f"|format(p.Lowest_Prediction_Price) }}</strong>
+                                                        </div>
+                                                        <div class="analysis-stat-card">
+                                                            <span class="analysis-label">Best Platform</span>
+                                                            <strong>{{ p.Best_Platform|title if p.Best_Platform else 'Not available' }}</strong>
+                                                        </div>
+                                                        <div class="analysis-stat-card">
+                                                            <span class="analysis-label">Current Best Price</span>
+                                                            <strong>{{ "Rs. %.2f"|format(p.Best_Price) if p.Best_Price == p.Best_Price else 'Not available' }}</strong>
+                                                        </div>
+                                                        <div class="analysis-stat-card">
+                                                            <span class="analysis-label">Suggestion</span>
+                                                            <strong>This simulated trend helps you decide whether to buy now or wait for a possible dip.</strong>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="empty-block">
+                        <h3>No matching products yet</h3>
+                        <p>Search for a phone or model above to populate the dashboard sections.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+
+            <div class="col-xl-4">
+                <section class="dashboard-card h-100">
+                    <div class="section-header">
+                        <div>
+                            <p class="section-kicker"><i class="bi bi-stars me-2"></i>AI Deal Advisor</p>
+                            <h2 class="section-title">Top recommendations</h2>
+                        </div>
+                    </div>
+
+                    {% if advisor_picks %}
+                    <div class="advisor-list">
+                        {% for item in advisor_picks %}
+                        <article class="advisor-entry">
+                            <div class="advisor-rank">{{ loop.index }}</div>
+                            <div>
+                                <h3 class="advisor-product">{{ item.Product }}</h3>
+                                <p class="advisor-line"><strong>Price:</strong> {{ "Rs. %.2f"|format(item.Price) if item.Price == item.Price else 'Not available' }}</p>
+                                <p class="advisor-line"><strong>Platform:</strong> {{ item.Platform|title if item.Platform else 'Not available' }}</p>
+                                <p class="advisor-line"><strong>Tag:</strong> <span class="advisor-tag">{{ item.Advisor_Tag }}</span></p>
+                                <p class="advisor-reason">{{ item.Advisor_Reason }}</p>
+                            </div>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-block compact-empty">
+                        <h3>No advisor suggestions yet</h3>
+                        <p>Search for a product to unlock AI-backed recommendations.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-xl-6" id="notifications-section">
+                <section class="dashboard-card h-100">
+                    <div class="section-header">
+                        <div>
+                            <p class="section-kicker"><i class="bi bi-bell me-2"></i>Price Alert System</p>
+                            <h2 class="section-title">Save smart notifications</h2>
+                        </div>
+                    </div>
+
+                    <form action="{{ url_for('save_alert') }}" method="POST" class="alert-form-card mb-4">
+                        <input type="hidden" name="query" value="{{ query }}">
+                        <div class="mb-3">
+                            <label class="form-label">Product</label>
+                            <select name="product_name" class="form-select" required {% if not products %}disabled{% endif %}>
+                                <option value="">Select a product</option>
+                                {% for p in products %}
+                                <option value="{{ p.Product }}">{{ p.Product }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Target Price</label>
+                            <input type="number" step="0.01" min="1" name="target_price" class="form-control" placeholder="Enter target price" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary section-submit" {% if not products %}disabled{% endif %}>
+                            <i class="bi bi-bell-fill me-2"></i>Set Alert
+                        </button>
+                    </form>
+
+                    {% if alerts %}
+                    <div class="stack-list">
+                        {% for alert in alerts %}
+                        <article class="info-row-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <h3 class="mini-title">{{ alert.product_name }}</h3>
+                                    <p class="mini-line mb-1">Target: <strong>{{ "Rs. %.2f"|format(alert.target_price) }}</strong></p>
+                                    {% if alert.best_price == alert.best_price %}
+                                    <p class="mini-line mb-1">Current best price: <strong>{{ "Rs. %.2f"|format(alert.best_price) }}</strong></p>
+                                    {% endif %}
+                                    <div class="alert {% if alert.status.triggered %}alert-success{% else %}alert-secondary{% endif %} mb-0 mt-2 py-2 px-3">
+                                        <strong>{{ alert.status.message }}</strong>
+                                        <div>{{ alert.status.detail }}</div>
+                                    </div>
+                                </div>
+                                <form action="{{ url_for('remove_alert') }}" method="POST">
+                                    <input type="hidden" name="query" value="{{ query }}">
+                                    <input type="hidden" name="alert_id" value="{{ alert.id }}">
+                                    <button type="submit" class="btn btn-outline-dark btn-sm"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </div>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-block compact-empty">
+                        <h3>No alerts saved</h3>
+                        <p>Create an alert to simulate future price drop notifications.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+
+            <div class="col-xl-6" id="saved-products-section">
+                <section class="dashboard-card h-100">
+                    <div class="section-header">
+                        <div>
+                            <p class="section-kicker"><i class="bi bi-bookmark-heart me-2"></i>Saved Products</p>
+                            <h2 class="section-title">Your saved shortlist</h2>
+                        </div>
+                    </div>
+
+                    {% if saved_products %}
+                    <div class="stack-list">
+                        {% for item in saved_products %}
+                        <article class="info-row-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <h3 class="mini-title">{{ item.product_name }}</h3>
+                                    <p class="mini-line mb-1">Platform: <strong>{{ item.platform|title }}</strong></p>
+                                    <p class="mini-line mb-0">Saved price: <strong>{{ "Rs. %.2f"|format(item.price) }}</strong></p>
+                                </div>
+                                <form action="{{ url_for('remove_saved_product') }}" method="POST">
+                                    <input type="hidden" name="query" value="{{ query }}">
+                                    <input type="hidden" name="saved_id" value="{{ item.id }}">
+                                    <button type="submit" class="btn btn-outline-dark btn-sm"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </div>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-block compact-empty">
+                        <h3>No saved products yet</h3>
+                        <p>Use the save button in the comparison table to build your shortlist.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    const chartInstances = new WeakMap();
+
+    function buildTrendChart(canvas) {
+        if (chartInstances.has(canvas)) {
+            return;
+        }
+
+        const chartData = JSON.parse(canvas.dataset.chart);
+        const lowestPointIndex = chartData.labels.indexOf(chartData.lowestPredictionDate);
+
+        const chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    {
+                        label: 'Past Price',
+                        data: chartData.history,
+                        borderColor: '#1f5f8b',
+                        backgroundColor: 'rgba(31, 95, 139, 0.12)',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.3,
+                    },
+                    {
+                        label: 'Predicted Price',
+                        data: chartData.prediction,
+                        borderColor: '#16a34a',
+                        backgroundColor: 'rgba(22, 163, 74, 0.12)',
+                        borderWidth: 3,
+                        borderDash: [8, 6],
+                        pointRadius: (context) => context.dataIndex === lowestPointIndex ? 5 : 0,
+                        pointBackgroundColor: (context) => context.dataIndex === lowestPointIndex ? '#dc2626' : '#16a34a',
+                        tension: 0.3,
+                        spanGaps: true,
+                    },
+                ],
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 10,
+                        },
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `${context.dataset.label}: Rs. ${Number(context.parsed.y).toFixed(2)}`,
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            maxTicksLimit: 6,
+                        },
+                        title: {
+                            display: true,
+                            text: 'Date',
+                        },
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'Price',
+                        },
+                        ticks: {
+                            callback: (value) => `Rs. ${value}`,
+                        },
+                    },
+                },
+            },
+        });
+
+        chartInstances.set(canvas, chart);
+    }
+
+    document.querySelectorAll('.analysis-modal').forEach((modal) => {
+        modal.addEventListener('shown.bs.modal', () => {
+            const canvas = modal.querySelector('.trend-canvas');
+            if (canvas) {
+                buildTrendChart(canvas);
+            }
+        });
+    });
+</script>
+</body>
+</html>

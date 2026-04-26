@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+<body>
+{% set active_page = 'results' %}
+{% set nav_note = 'Best available platform is highlighted inside each result card' %}
+{% include '_navbar.html' %}
+
+<main class="results-section">
+    <div class="container py-5">
+        <div class="results-header text-center">
+            <p class="eyebrow">Search results</p>
+            <h1 class="display-title">Results for "{{ query }}"</h1>
+            <p class="hero-copy">{{ products|length }} product{{ '' if products|length == 1 else 's' }} found</p>
+        </div>
+
+        {% if advisor_picks %}
+        <section class="advisor-section mb-5">
+            <div class="section-heading">
+                <p class="eyebrow mb-2">AI Deal Advisor</p>
+                <h2 class="advisor-title">Top 3 recommendations based on your query</h2>
+            </div>
+            <div class="row g-4">
+                {% for item in advisor_picks %}
+                <div class="col-lg-4">
+                    <article class="advisor-card h-100">
+                        <div class="advisor-rank">{{ loop.index }}</div>
+                        <div class="advisor-content">
+                            <h3 class="title mb-2">{{ item.Product }}</h3>
+                            <p class="advisor-meta mb-1"><strong>Price:</strong> {{ "Rs. %.2f"|format(item.Price) if item.Price == item.Price else "Not available" }}</p>
+                            <p class="advisor-meta mb-1"><strong>Platform:</strong> {{ item.Platform|title if item.Platform else "Not available" }}</p>
+                            <p class="advisor-meta mb-3"><strong>Tag:</strong> <span class="advisor-tag">{{ item.Advisor_Tag }}</span></p>
+                            <p class="advisor-reason mb-3"><strong>Reason:</strong> {{ item.Advisor_Reason }}</p>
+
+                            <div class="action-row">
+                                <button type="button"
+                                        class="btn btn-light action-button"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#analysisModal-{{ loop.index }}-advisor">
+                                    <i class="bi bi-graph-up-arrow me-2"></i>View Analysis
+                                </button>
+                                <form action="{{ url_for('add_to_cart') }}" method="POST" class="action-form">
+                                    <input type="hidden" name="product_name" value="{{ item.Product }}">
+                                    <input type="hidden" name="best_platform" value="{{ item.Platform }}">
+                                    <input type="hidden" name="best_price" value="{{ item.Price }}">
+                                    <input type="hidden" name="product_link" value="{{ item.Best_Product_Link }}">
+                                    <input type="hidden" name="next_url" value="{{ url_for('results', q=query) }}">
+                                    <button type="submit" class="btn btn-outline-dark action-button">
+                                        <i class="bi bi-cart-plus me-2"></i>Add to Cart
+                                    </button>
+                                </form>
+                                {% if item.Best_Product_Link %}
+                                <a href="{{ item.Best_Product_Link }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-dark action-button">
+                                    <i class="bi bi-bag-check me-2"></i>Buy Now
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <div class="modal fade analysis-modal" id="analysisModal-{{ loop.index }}-advisor" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content analysis-modal-content">
+                            <div class="modal-header">
+                                <div>
+                                    <p class="eyebrow mb-1">Price Trend Analysis</p>
+                                    <h5 class="modal-title">{{ item.Product }}</h5>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="analysis-grid">
+                                    <div class="analysis-chart-column">
+                                        <div class="trend-chart-wrap trend-chart-wrap-modal">
+                                            <canvas class="trend-canvas" data-chart='{{ item.Trend_Chart|tojson|safe }}'></canvas>
+                                        </div>
+                                    </div>
+                                    <div class="analysis-summary-column">
+                                        <div class="analysis-stat-card">
+                                            <span class="analysis-label">Best price</span>
+                                            <strong>{{ "Rs. %.2f"|format(item.Price) if item.Price == item.Price else "Not available" }}</strong>
+                                        </div>
+                                        <div class="analysis-stat-card">
+                                            <span class="analysis-label">Platform</span>
+                                            <strong>{{ item.Platform|title if item.Platform else "Not available" }}</strong>
+                                        </div>
+                                        <div class="analysis-stat-card">
+                                            <span class="analysis-label">Recommendation</span>
+                                            <strong>{{ item.Buy_Advice }}</strong>
+                                        </div>
+                                        <div class="analysis-stat-card">
+                                            <span class="analysis-label">Suggestion</span>
+                                            <strong>{{ item.Advisor_Reason }}</strong>
+                                        </div>
+                                        <div class="analysis-stat-card">
+                                            <span class="analysis-label">Predicted low</span>
+                                            <strong>{{ item.Lowest_Prediction_Date }} at {{ "Rs. %.2f"|format(item.Lowest_Prediction_Price) }}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if top_products %}
+        <section class="product-gallery mb-5">
+            <div class="row g-4">
+                {% for product in top_products %}
+                <div class="col-sm-6 col-lg-3">
+                    <div class="gallery-card">
+                        <img src="{{ product.Product_Images[0] }}"
+                             alt="{{ product.Product }}"
+                             class="gallery-image">
+                        <div class="gallery-content">
+                            <p class="gallery-platform">{{ product.Best_Platform|title if product.Best_Platform else 'Unavailable' }}</p>
+                            <h3 class="gallery-title">{{ product.Product }}</h3>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if products|length == 0 %}
+        <div class="empty-state text-center mx-auto">
+            <h3>No matching products found</h3>
+            <p>Try a shorter keyword, brand name, or another model number.</p>
+            <a href="/" class="btn btn-dark mt-3">Search Again</a>
+        </div>
+        {% endif %}
+
+        <div class="row g-4">
+            {% for p in products %}
+            <div class="col-md-6 col-xl-4">
+                <div class="card result-card shadow-sm h-100">
+                    <div class="card-body p-4">
+                        <div class="product-photo-grid mb-3">
+                            <div class="product-photo-main">
+                                <img src="{{ p.Product_Images[0] }}"
+                                     alt="{{ p.Product }}"
+                                     class="product-card-image">
+                            </div>
+                            <div class="product-photo-strip product-photo-strip-vertical">
+                                {% for image in p.Product_Images[1:] %}
+                                <div class="product-thumb-frame">
+                                    <img src="{{ image }}"
+                                         alt="{{ p.Product }}"
+                                         class="product-card-thumb">
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="result-badge">{{ p.Best_Platform|title if p.Best_Platform else 'Unavailable' }}</div>
+                        <h3 class="title mb-3">{{ p.Product }}</h3>
+
+                        <div class="price-grid">
+                            <div class="price-row {% if p.Best_Platform == 'flipkart' %}best-offer{% endif %}">
+                                <div>
+                                    <span class="platform-name">Flipkart</span>
+                                    {% if p.Rating_flipkart == p.Rating_flipkart %}
+                                    <span class="rating-badge">
+                                        {{ "%.1f"|format(p.Rating_flipkart) }} <i class="bi bi-star-fill"></i>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="platform-meta">
+                                    {% if p.Price_flipkart == p.Price_flipkart %}
+                                    <strong>{{ "Rs. %.2f"|format(p.Price_flipkart) }}</strong>
+                                    {% else %}
+                                    <a href="{{ p.Flipkart_Link }}" target="_blank" rel="noopener noreferrer" class="availability-link">Search phone</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="price-row {% if p.Best_Platform == 'meesho' %}best-offer{% endif %}">
+                                <div>
+                                    <span class="platform-name">Meesho</span>
+                                    {% if p.Rating_meesho == p.Rating_meesho %}
+                                    <span class="rating-badge">
+                                        {{ "%.1f"|format(p.Rating_meesho) }} <i class="bi bi-star-fill"></i>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="platform-meta">
+                                    {% if p.Price_meesho == p.Price_meesho %}
+                                    <strong>{{ "Rs. %.2f"|format(p.Price_meesho) }}</strong>
+                                    {% else %}
+                                    <a href="{{ p.Meesho_Link }}" target="_blank" rel="noopener noreferrer" class="availability-link">Search phone</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="price-row {% if p.Best_Platform == 'amazon' %}best-offer{% endif %}">
+                                <div>
+                                    <span class="platform-name">Amazon</span>
+                                    {% if p.Rating_amazon == p.Rating_amazon %}
+                                    <span class="rating-badge">
+                                        {{ "%.1f"|format(p.Rating_amazon) }} <i class="bi bi-star-fill"></i>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="platform-meta">
+                                    {% if p.Price_amazon == p.Price_amazon %}
+                                    <strong>{{ "Rs. %.2f"|format(p.Price_amazon) }}</strong>
+                                    {% else %}
+                                    <a href="{{ p.Amazon_Link }}" target="_blank" rel="noopener noreferrer" class="availability-link">Search phone</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="summary-box">
+                            <p class="summary-line">Best price: <strong>{{ "Rs. %.2f"|format(p.Best_Price) if p.Best_Price == p.Best_Price else "Not available" }}</strong></p>
+                            <p class="summary-line">
+                                Best rating:
+                                {% if p.Best_Rating == p.Best_Rating %}
+                                <span class="rating-badge rating-badge-large">
+                                    {{ "%.1f"|format(p.Best_Rating) }} <i class="bi bi-star-fill"></i>
+                                </span>
+                                {% else %}
+                                <strong>Not available</strong>
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <div class="action-row mt-3">
+                            <button type="button"
+                                    class="btn btn-light action-button"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#analysisModal-{{ loop.index }}">
+                                <i class="bi bi-graph-up-arrow me-2"></i>View Analysis
+                            </button>
+                            <form action="{{ url_for('add_to_cart') }}" method="POST" class="action-form">
+                                <input type="hidden" name="product_name" value="{{ p.Product }}">
+                                <input type="hidden" name="best_platform" value="{{ p.Best_Platform }}">
+                                <input type="hidden" name="best_price" value="{{ p.Best_Price }}">
+                                <input type="hidden" name="product_link" value="{{ p.Best_Product_Link }}">
+                                <input type="hidden" name="next_url" value="{{ url_for('results', q=query) }}">
+                                <button type="submit" class="btn btn-outline-dark action-button">
+                                    <i class="bi bi-cart-plus me-2"></i>Add to Cart
+                                </button>
+                            </form>
+                            {% if p.Best_Product_Link %}
+                            <a href="{{ p.Best_Product_Link }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-dark action-button">
+                                <i class="bi bi-bag-check me-2"></i>Buy Now
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal fade analysis-modal" id="analysisModal-{{ loop.index }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content analysis-modal-content">
+                        <div class="modal-header">
+                            <div>
+                                <p class="eyebrow mb-1">Price Trend Analysis</p>
+                                <h5 class="modal-title">{{ p.Product }}</h5>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="analysis-grid">
+                                <div class="analysis-chart-column">
+                                    <div class="trend-chart-wrap trend-chart-wrap-modal">
+                                        <canvas class="trend-canvas" data-chart='{{ p.Trend_Chart|tojson|safe }}'></canvas>
+                                    </div>
+                                </div>
+                                <div class="analysis-summary-column">
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Best price</span>
+                                        <strong>{{ "Rs. %.2f"|format(p.Best_Price) if p.Best_Price == p.Best_Price else "Not available" }}</strong>
+                                    </div>
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Best platform</span>
+                                        <strong>{{ p.Best_Platform|title if p.Best_Platform else "Not available" }}</strong>
+                                    </div>
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Buy recommendation</span>
+                                        <strong>{{ p.Buy_Advice }}</strong>
+                                    </div>
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Suggestion</span>
+                                        <strong>{{ p.Trend_Suggestion }}</strong>
+                                    </div>
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Predicted low</span>
+                                        <strong>{{ p.Lowest_Prediction_Date }} at {{ "Rs. %.2f"|format(p.Lowest_Prediction_Price) }}</strong>
+                                    </div>
+                                    <div class="analysis-stat-card">
+                                        <span class="analysis-label">Rating insight</span>
+                                        <strong>{{ "%.1f"|format(p.Best_Rating) if p.Best_Rating == p.Best_Rating else "No rating" }} rating with {{ p.Available_Count }} platform{{ '' if p.Available_Count == 1 else 's' }} matched.</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if products|length > 0 %}
+        <div class="text-center mt-5">
+            <a href="/" class="btn btn-outline-dark px-4">New Search</a>
+        </div>
+        {% endif %}
+    </div>
+</main>
+{% include '_faq_button.html' %}
+<script>
+    const chartInstances = new WeakMap();
+
+    function buildTrendChart(canvas) {
+        if (chartInstances.has(canvas)) {
+            return;
+        }
+
+        const chartData = JSON.parse(canvas.dataset.chart);
+        const lowestPointIndex = chartData.labels.indexOf(chartData.lowestPredictionDate);
+
+        const chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    {
+                        label: 'Past Price',
+                        data: chartData.history,
+                        borderColor: '#1f5f8b',
+                        backgroundColor: 'rgba(31, 95, 139, 0.12)',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.32,
+                        spanGaps: false,
+                    },
+                    {
+                        label: 'Predicted Price',
+                        data: chartData.prediction,
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                        borderWidth: 3,
+                        borderDash: [8, 6],
+                        tension: 0.32,
+                        spanGaps: true,
+                        pointRadius: (context) => context.dataIndex === lowestPointIndex ? 5 : 0,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: (context) => context.dataIndex === lowestPointIndex ? '#dc2626' : '#f59e0b',
+                    },
+                ],
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 10,
+                        },
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `${context.dataset.label}: Rs. ${Number(context.parsed.y).toFixed(2)}`,
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            maxTicksLimit: 6,
+                        },
+                        title: {
+                            display: true,
+                            text: 'Date',
+                        },
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'Price',
+                        },
+                        ticks: {
+                            callback: (value) => `Rs. ${value}`,
+                        },
+                    },
+                },
+            },
+        });
+
+        chartInstances.set(canvas, chart);
+    }
+
+    const analysisModals = document.querySelectorAll('.analysis-modal');
+    analysisModals.forEach((modal) => {
+        modal.addEventListener('shown.bs.modal', () => {
+            const canvas = modal.querySelector('.trend-canvas');
+            if (canvas) {
+                buildTrendChart(canvas);
+            }
+        });
+    });
+</script>
+</body>
+</html>

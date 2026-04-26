@@ -1,0 +1,41 @@
+<nav class="app-navbar">
+    <div class="container-fluid app-navbar-inner">
+        <a class="app-brand" href="{{ url_for('home') }}">
+            <img src="{{ url_for('static', filename='logo.png') }}"
+                 alt="Smart Price Comparison Logo"
+                 class="brand-logo">
+            <div class="app-brand-copy">
+                <span class="app-brand-title">Smart Price Comparison</span>
+                {% if nav_note %}
+                <span class="app-brand-note">{{ nav_note }}</span>
+                {% endif %}
+            </div>
+        </a>
+
+        <div class="app-nav-actions">
+            <a class="app-nav-link {% if active_page == 'home' %}is-active{% endif %}" href="{{ url_for('home') }}">Home</a>
+            <a class="app-nav-icon {% if active_page == 'notifications' %}is-active{% endif %}" href="{{ url_for('notifications') }}">
+                <span class="app-nav-icon-wrap">
+                    <i class="bi bi-bell-fill"></i>
+                    <span class="app-nav-count">{{ notification_count }}</span>
+                </span>
+                <span>Notifications</span>
+            </a>
+            <a class="app-nav-icon {% if active_page == 'cart' %}is-active{% endif %}" href="{{ url_for('cart') }}">
+                <span class="app-nav-icon-wrap">
+                    <i class="bi bi-cart3"></i>
+                    <span class="app-nav-count">{{ cart_count }}</span>
+                </span>
+                <span>Cart</span>
+            </a>
+            <span class="app-user-pill">
+                <i class="bi bi-person-circle"></i>
+                <span>{{ session.get('username', 'User') }}</span>
+            </span>
+            <a class="logout-chip" href="{{ url_for('logout') }}">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Logout</span>
+            </a>
+        </div>
+    </div>
+</nav>

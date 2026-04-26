@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+</head>
+<body>
+{% set active_page = 'notifications' %}
+{% set nav_note = 'Create and manage smart price-drop notifications from one place' %}
+{% include '_navbar.html' %}
+
+<main class="results-section">
+    <div class="container py-5">
+        <div class="results-header text-center">
+            <p class="eyebrow">Notification Center</p>
+            <h1 class="display-title">Manage smart alerts</h1>
+            <p class="hero-copy">Create simulated price drop notifications for products you care about.</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="summary-panel notification-panel h-100">
+                    <p class="eyebrow mb-2">Create alerts</p>
+                    <h3 class="title mb-3">Products from your cart</h3>
+                    {% if cart_items %}
+                    <div class="notification-form-list">
+                        {% for item in cart_items %}
+                        <div class="notification-form-card">
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <img src="{{ item.product_image }}" alt="{{ item.product_name }}" class="notification-product-image">
+                                <div>
+                                    <p class="gallery-platform mb-1">{{ item.best_platform|title }}</p>
+                                    <h4 class="title notification-title">{{ item.product_name }}</h4>
+                                </div>
+                            </div>
+                            <form action="{{ url_for('save_notification') }}" method="POST">
+                                <input type="hidden" name="product_name" value="{{ item.product_name }}">
+                                <input type="hidden" name="best_platform" value="{{ item.best_platform }}">
+                                <input type="hidden" name="best_price" value="{{ item.best_price }}">
+                                <input type="hidden" name="product_link" value="{{ item.product_link }}">
+                                <div class="input-group">
+                                    <input type="number" step="0.01" min="1" name="target_price" class="form-control" placeholder="Enter target price" required>
+                                    <button type="submit" class="btn btn-warning alert-button">
+                                        <i class="bi bi-bell-fill me-2"></i>Save Alert
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state text-center mx-auto">
+                        <h3>No cart products yet</h3>
+                        <p>Add products to cart first, then you can create notifications here.</p>
+                        <a href="{{ url_for('home') }}" class="btn btn-dark mt-3">Back to Search</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="summary-panel notification-panel h-100">
+                    <p class="eyebrow mb-2">Active alerts</p>
+                    <h3 class="title mb-3">Saved notifications</h3>
+                    {% if saved_notifications %}
+                    <div class="notification-list">
+                        {% for item in saved_notifications %}
+                        <div class="notification-card">
+                            <div class="notification-card-top">
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="{{ item.product_image }}" alt="{{ item.product_name }}" class="notification-product-image">
+                                    <div>
+                                        <p class="gallery-platform mb-1">{{ item.best_platform|title }}</p>
+                                        <h4 class="title notification-title">{{ item.product_name }}</h4>
+                                        <p class="summary-line mb-0">Target price: <strong>{{ "Rs. %.2f"|format(item.target_price|float) }}</strong></p>
+                                    </div>
+                                </div>
+                                <form action="{{ url_for('remove_notification') }}" method="POST">
+                                    <input type="hidden" name="item_key" value="{{ item.key }}">
+                                    <button type="submit" class="btn btn-outline-dark btn-sm">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="alert {% if item.status.triggered %}alert-success{% else %}alert-secondary{% endif %} price-alert-box mt-3">
+                                <strong>{{ item.status.message }}</strong>
+                                <div>{{ item.status.detail }}</div>
+                            </div>
+
+                            <div class="notification-stats">
+                                <div class="analysis-stat-card">
+                                    <span class="analysis-label">Current best price</span>
+                                    <strong>{{ "Rs. %.2f"|format(item.best_price|float) }}</strong>
+                                </div>
+                                <div class="analysis-stat-card">
+                                    <span class="analysis-label">Best buy timing</span>
+                                    <strong>{{ item.buy_advice }}</strong>
+                                </div>
+                            </div>
+
+                            {% if item.product_link %}
+                            <a href="{{ item.product_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-dark action-button mt-3">
+                                <i class="bi bi-bag-check me-2"></i>Open Product
+                            </a>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state text-center mx-auto">
+                        <h3>No notifications saved</h3>
+                        <p>Create an alert from the left side and it will appear here.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+{% include '_faq_button.html' %}
+</body>
+</html>
